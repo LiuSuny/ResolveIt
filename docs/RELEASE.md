@@ -1,7 +1,7 @@
 # Release checklist
 
 ## 0. Change these first
-- `ApplicationId` in `src/ResolveIt.Mobile/ResolveIt.Mobile.csproj` (permanent after first upload)
+- `ApplicationId` is provisionally `com.liusuny.resolveit`, derived from the repository owner. Confirm it is available and registered for both stores before the first upload; it is permanent after upload.
 - Contact email: `AppState.ContactEmail` in `src/ResolveIt.UI/Services.cs` and in `docs/privacy-policy.html`
 - Publisher name, address and date in the privacy policy, then host it at a public https URL
 

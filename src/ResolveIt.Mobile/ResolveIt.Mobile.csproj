@@ -11,8 +11,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ResolveIt.Mobile</RootNamespace>
 
-    <!-- Change the ID to one you own BEFORE the first upload; it cannot be changed afterwards. -->
-    <ApplicationId>com.yourcompany.resolveit</ApplicationId>
+    <!-- Provisional ID derived from the repository owner; verify availability before the first upload. -->
+    <ApplicationId>com.liusuny.resolveit</ApplicationId>
     <ApplicationTitle>ResolveIt</ApplicationTitle>
     <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
