@@ -21,21 +21,21 @@ jobs:
         with: { name: android-test-build, path: out }
   ios-simulator:
     needs: test
-    runs-on: xcode-27
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 27.3
+      - name: Select Xcode 26.6
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '27.3'
+          xcode-version: '26.6'
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.4xx'
 
       - name: Install MAUI workload
-        run: dotnet workload install maui
+        run: dotnet workload install maui --version 10.0.401
 
       - name: Build iOS Simulator
         run: dotnet build src/ResolveIt.Mobile -f net10.0-ios -c Debug -p:RuntimeIdentifier=iossimulator-arm64
