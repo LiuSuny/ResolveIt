@@ -1,0 +1,16 @@
+@using Microsoft.AspNetCore.Components.Web
+@using ResolveIt.UI
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ResolveIt preview</title>
+    <base href="/" />
+    <link rel="stylesheet" href="_content/ResolveIt.UI/app.css" />
+</head>
+<body>
+    <Routes @rendermode="new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode(prerender: false)" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>

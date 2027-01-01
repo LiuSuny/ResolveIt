@@ -1,0 +1,20 @@
+@inherits LayoutComponentBase
+@inject AppState App
+@implements IDisposable
+
+<header><a href="/" class="brand">ResolveIt</a>
+    <nav><a href="/rights">@App.T("Rights", "Droits")</a><a href="/settings">@App.T("Settings", "Réglages")</a></nav>
+</header>
+<main>
+    @if (App.Store.RecoveredFromDamage)
+    {
+        <p class="warn">@App.T("Your saved data could not be read. A copy was kept on this device and a new file was started.", "Vos données n'ont pas pu être lues. Une copie a été conservée sur l'appareil et un nouveau fichier a été créé.")</p>
+    }
+    @Body
+</main>
+
+@code {
+    protected override void OnInitialized() => App.Changed += Refresh;
+    void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= Refresh;
+}

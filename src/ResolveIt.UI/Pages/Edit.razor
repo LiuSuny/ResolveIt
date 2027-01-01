@@ -1,0 +1,78 @@
+@page "/new"
+@page "/case/{Id:guid}/edit"
+@inject AppState App
+@inject NavigationManager Nav
+
+<h1>@(Id is null ? App.T("What happened?", "Que s'est-il passé ?") : App.T("Edit case", "Modifier le dossier"))</h1>
+
+<label>@App.T("Country", "Pays")
+    <select @bind="m.Country">
+        <option value="@Country.France">France</option>
+        <option value="@Country.UnitedKingdom">@App.T("United Kingdom", "Royaume-Uni")</option>
+    </select>
+</label>
+<label>@App.T("Type of problem", "Type de problème")
+    <select @bind="m.Category">
+        @foreach (var c in Enum.GetValues<Category>()) { <option value="@c">@App.Name(c)</option> }
+    </select>
+</label>
+<label>@App.T("Company name", "Nom de l'entreprise")<input @bind="m.Company" maxlength="120" /></label>
+<label>@App.T("Company email or address (optional)", "E-mail ou adresse de l'entreprise (facultatif)")<textarea rows="2" @bind="m.CompanyContact"></textarea></label>
+<label>@App.T("Order or customer reference (optional)", "Référence de commande ou client (facultatif)")<input @bind="m.Reference" maxlength="80" /></label>
+<label>@App.T("Date of the problem", "Date du problème")<input type="date" @bind="m.IncidentDate" /></label>
+<label>@App.T("Amount involved (optional)", "Montant concerné (facultatif)")<input type="number" step="0.01" min="0" inputmode="decimal" @bind="m.Amount" /></label>
+<label>@App.T("What happened, in your own words", "Les faits, avec vos mots")<textarea rows="6" @bind="m.Description"></textarea></label>
+<label>@App.T("What do you want the company to do?", "Que demandez-vous à l'entreprise ?")<textarea rows="3" @bind="m.DesiredOutcome"></textarea></label>
+<p class="muted">@App.T($"Letters for this case are written in {(m.Country == Country.France ? "French" : "English")}, so write these two boxes in that language.", $"Les courriers de ce dossier sont rédigés en {(m.Country == Country.France ? "français" : "anglais")} : écrivez ces deux champs dans cette langue.")</p>
+
+@if (error is not null) { <p class="warn" role="alert">@error</p> }
+<button class="btn primary" @onclick="Save">@App.T("Save", "Enregistrer")</button>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    Case m = new();
+    string? error;
+
+    protected override void OnInitialized()
+    {
+        var existing = Id is { } id ? App.Store.Find(id) : null;
+        // Edit a copy so that leaving the page discards changes.
+        m = existing is null
+            ? new Case { IncidentDate = AppState.Today, Country = App.French ? Country.France : Country.UnitedKingdom }
+            : new Case
+            {
+                Id = existing.Id, Country = existing.Country, Category = existing.Category, Company = existing.Company,
+                CompanyContact = existing.CompanyContact, Reference = existing.Reference, Description = existing.Description,
+                DesiredOutcome = existing.DesiredOutcome, Amount = existing.Amount, IncidentDate = existing.IncidentDate
+            };
+    }
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(m.Company) || string.IsNullOrWhiteSpace(m.Description) || string.IsNullOrWhiteSpace(m.DesiredOutcome))
+        {
+            error = App.T("Add the company name, what happened and what you want.", "Indiquez l'entreprise, les faits et votre demande.");
+            return;
+        }
+        if (m.IncidentDate > AppState.Today || m.Amount < 0)
+        {
+            error = App.T("Check the date and amount.", "Vérifiez la date et le montant.");
+            return;
+        }
+        var target = App.Store.Find(m.Id);
+        if (target is null)
+        {
+            m.Created = AppState.Today;
+            m.Record(EventKind.Created, AppState.Today);
+            App.Data.Cases.Add(m);
+        }
+        else
+        {
+            (target.Country, target.Category, target.Company, target.CompanyContact) = (m.Country, m.Category, m.Company, m.CompanyContact);
+            (target.Reference, target.Description, target.DesiredOutcome) = (m.Reference, m.Description, m.DesiredOutcome);
+            (target.Amount, target.IncidentDate) = (m.Amount, m.IncidentDate);
+        }
+        await App.SaveAsync();
+        Nav.NavigateTo($"/case/{m.Id}", replace: true);
+    }
+}

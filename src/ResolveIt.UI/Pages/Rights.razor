@@ -1,0 +1,26 @@
+@page "/rights"
+@inject AppState App
+@inject IPlatform Platform
+
+<h1>@App.T("Rights and where to go", "Droits et recours")</h1>
+<label>@App.T("Country", "Pays")
+    <select @bind="country">
+        <option value="@Country.France">France</option>
+        <option value="@Country.UnitedKingdom">@App.T("United Kingdom", "Royaume-Uni")</option>
+    </select>
+</label>
+@foreach (var category in Enum.GetValues<Category>())
+{
+    var g = Guidance.For(country, category);
+    <details @key="(country, category)">
+        <summary>@App.Name(category)</summary>
+        <p>@App.T(g.En, g.Fr)</p>
+        @foreach (var l in g.Links) { <button class="link" @onclick="() => Platform.OpenLinkAsync(l.Url)">@l.Title</button> }
+    </details>
+}
+<p class="muted">@App.T($"General information checked on {Guidance.CheckedOn}. Not legal advice. ResolveIt is not a government service.", $"Information générale vérifiée le {Guidance.CheckedOn}. Ce n'est pas un conseil juridique. ResolveIt n'est pas un service public.")</p>
+
+@code {
+    Country country;
+    protected override void OnInitialized() => country = App.French ? Country.France : Country.UnitedKingdom;
+}

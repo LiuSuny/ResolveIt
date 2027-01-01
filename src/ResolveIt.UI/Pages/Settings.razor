@@ -1,0 +1,45 @@
+@page "/settings"
+@inject AppState App
+@inject NavigationManager Nav
+@inject IPlatform Platform
+
+<h1>@App.T("Settings", "Réglages")</h1>
+<label>@App.T("Language", "Langue")
+    <select value="@(App.French ? "fr" : "en")" @onchange="SetLanguage">
+        <option value="en">English</option>
+        <option value="fr">Français</option>
+    </select>
+</label>
+<label>@App.T("Your full name", "Votre nom complet")<input @bind="App.Data.Profile.FullName" @bind:after="Save" autocomplete="name" /></label>
+<label>@App.T("Your address", "Votre adresse")<textarea rows="3" @bind="App.Data.Profile.Address" @bind:after="Save"></textarea></label>
+<label>@App.T("Your email", "Votre e-mail")<input type="email" @bind="App.Data.Profile.Email" @bind:after="Save" autocomplete="email" /></label>
+
+<h2>@App.T("Your data", "Vos données")</h2>
+<p>@App.T("Cases and files are kept on this device only. ResolveIt has no server, account, ads or tracking. Uninstalling the app deletes them, so export any case you need to keep.", "Les dossiers et fichiers restent sur cet appareil. ResolveIt n'a ni serveur, ni compte, ni publicité, ni suivi. La désinstallation les supprime : exportez les dossiers à conserver.")</p>
+<details>
+    <summary>@App.T("Privacy policy", "Politique de confidentialité")</summary>
+    <p>@App.T("ResolveIt does not collect or transmit your data. What you type and the files you add are stored only on this device. They leave it only when you choose to share or export them, or open a link to an outside website, which has its own policy. Deleting a case or all data removes it from the app.", "ResolveIt ne collecte ni ne transmet vos données. Vos saisies et fichiers sont stockés uniquement sur cet appareil. Ils n'en sortent que si vous les partagez ou les exportez, ou si vous ouvrez un lien vers un site externe, qui a sa propre politique. La suppression d'un dossier ou de toutes les données les efface de l'application.")</p>
+    <p>@App.T("Contact: ", "Contact : ")@AppState.ContactEmail</p>
+</details>
+@if (!confirm)
+{
+    <button class="btn danger" @onclick="() => confirm = true">@App.T("Delete all my data", "Supprimer toutes mes données")</button>
+}
+else
+{
+    <button class="btn danger" @onclick="Wipe">@App.T("Yes, delete everything", "Oui, tout supprimer")</button>
+    <button class="btn" @onclick="() => confirm = false">@App.T("Cancel", "Annuler")</button>
+}
+
+@code {
+    bool confirm;
+    Task Save() => App.SaveAsync();
+    Task SetLanguage(ChangeEventArgs e) { App.Data.Profile.French = (string?)e.Value == "fr"; return App.SaveAsync(); }
+    async Task Wipe()
+    {
+        await App.Store.DeleteEverythingAsync();
+        if (Directory.Exists(Platform.TempFolder)) Directory.Delete(Platform.TempFolder, true);
+        await App.SaveAsync();
+        Nav.NavigateTo("/", replace: true);
+    }
+}

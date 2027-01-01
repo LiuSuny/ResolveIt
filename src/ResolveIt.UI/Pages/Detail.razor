@@ -1,0 +1,173 @@
+@page "/case/{Id:guid}"
+@inject AppState App
+@inject IPlatform Platform
+@inject NavigationManager Nav
+
+@if (c is null)
+{
+    <p>@App.T("This case no longer exists.", "Ce dossier n'existe plus.") <a href="/">@App.T("Home", "Accueil")</a></p>
+}
+else
+{
+    <h1>@c.Company</h1>
+    <p class="muted">@App.Name(c.Category) · @App.Name(c.Status)@(c.Amount is { } a ? " · " + Letters.Money(a, c.Country) : "")</p>
+    <div class="card">
+        <p class="pre">@c.Description</p>
+        <p><strong>@App.T("You want: ", "Votre demande : ")</strong>@c.DesiredOutcome</p>
+        <a href="/case/@c.Id/edit">@App.T("Edit", "Modifier")</a>
+    </div>
+
+    <h2>@App.T("1. Your proof", "1. Vos preuves")</h2>
+    @foreach (var f in c.Files)
+    {
+        <div class="row">
+            <button class="link" @onclick="() => Platform.ShareFileAsync(f.FileName, App.Store.PathOf(c, f))">@f.FileName</button>
+            <button class="link danger" @onclick="() => removing = f.Id">@App.T("Remove", "Retirer")</button>
+        </div>
+        @if (removing == f.Id)
+        {
+            <button class="btn danger" @onclick="() => Remove(f)">@App.T("Confirm removal", "Confirmer le retrait")</button>
+        }
+    }
+    <label class="btn">@App.T("Add photos or documents", "Ajouter photos ou documents")
+        <InputFile OnChange="AddFiles" multiple accept="image/*,.pdf,.txt,.eml,.doc,.docx" class="hidden" />
+    </label>
+
+    <h2>@App.T("2. Your letters", "2. Vos courriers")</h2>
+    <a class="btn" href="/case/@c.Id/letter/Complaint">@App.T("Complaint", "Réclamation")</a>
+    <a class="btn" href="/case/@c.Id/letter/FormalNotice">@App.T("Stronger follow-up", "Relance ferme")</a>
+    <a class="btn" href="/case/@c.Id/letter/Escalation">@App.T("Mediator / ombudsman summary", "Résumé pour le médiateur")</a>
+
+    <h2>@App.T("3. What is next", "3. La suite")</h2>
+    @foreach (var d in Deadlines.For(c))
+    {
+        <div class="card @(d.Date <= AppState.Today ? "alert" : "")">
+            <strong>@App.Name(d.Kind)</strong><span>@d.Date.ToString("dd/MM/yyyy")</span>
+            <button class="link" @onclick="() => Remind(d)">@App.T("Add to calendar", "Ajouter à l'agenda")</button>
+        </div>
+    }
+    @if (Guidance.For(c.Country, c.Category) is { } guide)
+    {
+    <div class="card">
+        <p>@App.T(guide.En, guide.Fr)</p>
+        @foreach (var l in guide.Links) { <button class="link" @onclick="() => Platform.OpenLinkAsync(l.Url)">@l.Title</button> }
+        <p class="muted">@App.T($"General information checked on {Guidance.CheckedOn}. Not legal advice; exceptions and time limits apply.", $"Information générale vérifiée le {Guidance.CheckedOn}. Ce n'est pas un conseil juridique ; des exceptions et délais s'appliquent.")</p>
+    </div>
+    }
+
+    <h2>@App.T("4. History", "4. Historique")</h2>
+    <ul>
+        @foreach (var e in c.Events.OrderByDescending(e => e.Date))
+        {
+            <li><strong>@e.Date.ToString("dd/MM/yyyy")</strong> @App.Name(e.Kind) @e.Note</li>
+        }
+    </ul>
+    <label>@App.T("Record something", "Ajouter un événement")
+        <select @bind="kind">
+            @foreach (var k in new[] { EventKind.ComplaintSent, EventKind.FollowUpSent, EventKind.ReplyReceived, EventKind.Call, EventKind.Note, EventKind.Escalated })
+            {
+                <option value="@k">@App.Name(k)</option>
+            }
+        </select>
+    </label>
+    <label>@App.T("Date", "Date")<input type="date" @bind="date" /></label>
+    <label>@App.T("Details (optional)", "Détails (facultatif)")<input @bind="note" maxlength="300" /></label>
+    <button class="btn" @onclick="Record">@App.T("Add to history", "Ajouter à l'historique")</button>
+
+    <h2>@App.T("Close the case", "Clore le dossier")</h2>
+    @if (c.Status == CaseStatus.Closed)
+    {
+        <p>@(c.Outcome switch { Outcome.Resolved => App.T("Resolved", "Résolu"), Outcome.Partly => App.T("Partly resolved", "Partiellement résolu"), _ => App.T("Not resolved", "Non résolu") })@(c.AmountRecovered is { } r ? " · " + Letters.Money(r, c.Country) : "")</p>
+    }
+    <label>@App.T("Money recovered (optional)", "Somme récupérée (facultatif)")<input type="number" step="0.01" min="0" inputmode="decimal" @bind="recovered" /></label>
+    <div class="row">
+        <button class="btn" @onclick="() => Close(Outcome.Resolved)">@App.T("Resolved", "Résolu")</button>
+        <button class="btn" @onclick="() => Close(Outcome.Partly)">@App.T("Partly", "En partie")</button>
+        <button class="btn" @onclick="() => Close(Outcome.Unresolved)">@App.T("Not resolved", "Non résolu")</button>
+    </div>
+
+    <h2>@App.T("Share or delete", "Partager ou supprimer")</h2>
+    <button class="btn" @onclick="Export">@App.T("Export the whole case (.zip)", "Exporter tout le dossier (.zip)")</button>
+    @if (!deleting)
+    {
+        <button class="btn danger" @onclick="() => deleting = true">@App.T("Delete this case", "Supprimer ce dossier")</button>
+    }
+    else
+    {
+        <button class="btn danger" @onclick="Delete">@App.T("Yes, delete it and its files", "Oui, supprimer dossier et fichiers")</button>
+        <button class="btn" @onclick="() => deleting = false">@App.T("Cancel", "Annuler")</button>
+    }
+    @if (error is not null) { <p class="warn toast" role="alert">@error</p> }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    Case? c;
+    EventKind kind = EventKind.ComplaintSent;
+    DateOnly date = AppState.Today;
+    string note = "";
+    decimal? recovered;
+    string? error;
+    bool deleting;
+    Guid? removing;
+
+    protected override void OnParametersSet()
+    {
+        c = App.Store.Find(Id);
+        recovered = c?.AmountRecovered;
+    }
+
+    async Task AddFiles(InputFileChangeEventArgs args)
+    {
+        error = null;
+        try
+        {
+            foreach (var file in args.GetMultipleFiles(20))
+            {
+                await using var stream = file.OpenReadStream(CaseStore.MaxFileBytes);
+                await App.Store.AddEvidenceAsync(c!, file.Name, stream, AppState.Today);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException)
+        {
+            error = App.T("A file was not added. The limit is 15 MB per file and 20 at a time.", "Un fichier n'a pas été ajouté. Limite : 15 Mo par fichier et 20 à la fois.");
+        }
+    }
+
+    async Task Remove(Evidence e) { await App.Store.RemoveEvidenceAsync(c!, e); removing = null; }
+
+    async Task Record()
+    {
+        if (date > AppState.Today) { error = App.T("The date cannot be in the future.", "La date ne peut pas être dans le futur."); return; }
+        error = null;
+        c!.Record(kind, date, note);
+        note = "";
+        await App.SaveAsync();
+    }
+
+    async Task Close(Outcome outcome)
+    {
+        if (recovered < 0) return;
+        c!.Record(EventKind.Closed, AppState.Today);
+        c.Outcome = outcome;
+        c.AmountRecovered = recovered;
+        await App.SaveAsync();
+    }
+
+    async Task Remind(Deadline d)
+    {
+        var title = $"{App.Name(d.Kind)}: {c!.Company}";
+        Directory.CreateDirectory(Platform.TempFolder);
+        var path = Path.Combine(Platform.TempFolder, "reminder.ics");
+        await File.WriteAllTextAsync(path, Calendar.Event(c.Id, d, title, DateTime.UtcNow));
+        await Platform.ShareFileAsync(title, path);
+    }
+
+    Task Export() => Platform.ShareFileAsync(c!.Company, App.Store.ExportCase(c, Platform.TempFolder, AppState.Today));
+
+    async Task Delete()
+    {
+        await App.Store.DeleteCaseAsync(c!);
+        Nav.NavigateTo("/", replace: true);
+    }
+}

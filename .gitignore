@@ -1,0 +1,7 @@
+bin/
+obj/
+out/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision

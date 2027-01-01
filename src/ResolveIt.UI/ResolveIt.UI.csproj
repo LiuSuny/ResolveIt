@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup><SupportedPlatform Include="browser" /></ItemGroup>
+  <!-- The browser preview uses the installed ASP.NET Core; the phone app uses the NuGet package. -->
+  <ItemGroup Condition="'$(UseAspNetSharedFramework)'=='true'">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseAspNetSharedFramework)'!='true'">
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="8.0.*" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="../ResolveIt.Core/ResolveIt.Core.csproj" /></ItemGroup>
+</Project>

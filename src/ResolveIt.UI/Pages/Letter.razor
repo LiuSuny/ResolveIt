@@ -1,0 +1,49 @@
+@page "/case/{Id:guid}/letter/{Kind}"
+@inject AppState App
+@inject IPlatform Platform
+@inject NavigationManager Nav
+
+@if (c is null)
+{
+    <p><a href="/">@App.T("Home", "Accueil")</a></p>
+}
+else
+{
+    <p><a href="/case/@c.Id">← @c.Company</a></p>
+    <h1>@App.T("Check before sending", "Relisez avant d'envoyer")</h1>
+    @if (string.IsNullOrWhiteSpace(App.Data.Profile.FullName))
+    {
+        <p class="warn">@App.T("Add your name and address in Settings so letters are complete.", "Ajoutez vos nom et adresse dans Réglages pour compléter les courriers.") <a href="/settings">@App.T("Settings", "Réglages")</a></p>
+    }
+    <textarea class="letter" rows="22" @bind="text" @bind:event="oninput"></textarea>
+    <button class="btn primary" @onclick="() => Platform.ShareTextAsync(Letters.Subject(c, kind), text)">@App.T("Share or copy", "Partager ou copier")</button>
+    @if (kind != LetterKind.Escalation)
+    {
+        <button class="btn" @onclick="MarkSent">@App.T("I have sent it", "Je l'ai envoyé")</button>
+    }
+    <p class="muted">@App.T("ResolveIt does not send anything for you. Changes made here are not saved.", "ResolveIt n'envoie rien à votre place. Les modifications faites ici ne sont pas enregistrées.")</p>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [Parameter] public string Kind { get; set; } = "";
+    Case? c;
+    LetterKind kind;
+    string text = "";
+
+    protected override void OnParametersSet()
+    {
+        c = App.Store.Find(Id);
+        if (!Enum.TryParse(Kind, out kind)) kind = LetterKind.Complaint;
+        if (c is not null) text = Letters.Build(c, App.Data.Profile, kind, AppState.Today);
+    }
+
+    async Task MarkSent()
+    {
+        c!.Record(kind == LetterKind.Complaint && c.FirstComplaintDate is null ? EventKind.ComplaintSent : EventKind.FollowUpSent, AppState.Today);
+        // A stronger letter sent first still counts as the first written complaint.
+        if (c.FirstComplaintDate is null) c.Record(EventKind.ComplaintSent, AppState.Today);
+        await App.SaveAsync();
+        Nav.NavigateTo($"/case/{c.Id}");
+    }
+}

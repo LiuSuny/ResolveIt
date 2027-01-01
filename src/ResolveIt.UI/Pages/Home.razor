@@ -1,0 +1,36 @@
+@page "/"
+@inject AppState App
+
+<h1>@App.T("Your cases", "Vos dossiers")</h1>
+<a class="btn primary" href="/new">@App.T("I have a problem", "J'ai un problème")</a>
+
+@if (App.Data.Cases.Count == 0)
+{
+    <div class="card">
+        <p>@App.T("A company let you down? Create a case, keep your proof together, send a clear complaint and track what happens next.", "Une entreprise vous a fait défaut ? Créez un dossier, rassemblez vos preuves, envoyez une réclamation claire et suivez la suite.")</p>
+        <p class="muted">@App.T("Your cases stay on this phone. No account needed.", "Vos dossiers restent sur ce téléphone. Aucun compte nécessaire.")</p>
+    </div>
+}
+else
+{
+    var due = App.Data.Cases.SelectMany(c => Deadlines.For(c).Select(d => (c, d)))
+        .Where(x => x.d.Date <= AppState.Today.AddDays(7)).OrderBy(x => x.d.Date).ToList();
+    if (due.Count > 0)
+    {
+        <h2>@App.T("Needs attention", "À traiter")</h2>
+        @foreach (var (c, d) in due)
+        {
+            <a class="card alert" href="/case/@c.Id"><strong>@c.Company</strong><span>@App.Name(d.Kind) · @d.Date.ToString("dd/MM/yyyy")</span></a>
+        }
+        <h2>@App.T("All cases", "Tous les dossiers")</h2>
+    }
+    @foreach (var c in App.Data.Cases.OrderBy(c => c.Status == CaseStatus.Closed).ThenByDescending(c => c.Created))
+    {
+        <a class="card" href="/case/@c.Id"><strong>@c.Company</strong><span>@App.Name(c.Category) · @App.Name(c.Status)</span></a>
+    }
+    var recovered = App.Data.Cases.GroupBy(c => c.Country).Select(g => (g.Key, Sum: g.Sum(c => c.AmountRecovered ?? 0))).Where(x => x.Sum > 0).ToList();
+    if (recovered.Count > 0)
+    {
+        <p class="muted">@App.T("Recovered so far: ", "Récupéré à ce jour : ")@string.Join(" + ", recovered.Select(x => Letters.Money(x.Sum, x.Key)))</p>
+    }
+}
